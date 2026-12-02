@@ -7,7 +7,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 
-const VERSION = '2.5.3';
+const VERSION = '2.5.4';
 const META_KEY = 'ai.opencode/sessionID';
 const DB_PATH =
   process.env.OC_DB ?? path.join(os.homedir(), '.local', 'share', 'opencode', 'opencode.db');
@@ -1106,7 +1106,7 @@ const tools = {
 
   oc_prompt: {
     description:
-      'Отправить сообщение в сессию. Аргументы: sessionId, text, from? (метка отправителя, подставляется первой строкой), delivery?("steer"|"queue"), resume?(true — по умолчанию будит получателя).',
+      'Отправить сообщение в сессию. Аргументы: sessionId, text, from? (по умолчанию — sessionID вызывающей), delivery?("steer"|"queue"), resume?(true).',
     inputSchema: {
       type: 'object',
       required: ['sessionId', 'text'],
@@ -1119,8 +1119,13 @@ const tools = {
       },
       additionalProperties: false,
     },
-    async run({ sessionId, text, from, delivery, resume }) {
-      if (from) text = `[from: ${from}]\n${text}`;
+    async run({ sessionId, text, from, delivery, resume }, ctx) {
+      const caller = ctx?.sessionID ?? null;
+      const sender = from ?? caller;
+      if (sender) {
+        const label = caller && sender !== caller ? `${sender} (${caller})` : sender;
+        text = `[from: ${label}]\n${text}`;
+      }
       const body = { text, resume: resume ?? true };
       if (delivery) body.delivery = delivery;
       const r = await api(`/api/session/${encodeURIComponent(sessionId)}/prompt`, {
